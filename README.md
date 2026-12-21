@@ -10,3 +10,4 @@ questions, and validates queries before running them.
 - **Step 3:** Added app/core/config.py (pydantic-settings), app/db/connection.py (read-only SQLAlchemy engine) and app/db/schema_reader.py (tables, columns, foreign keys as LLM-ready text).
 - **Step 4:** Added app/engine/llm.py (Groq wrapper, openai/gpt-oss-120b) and app/engine/generator.py (question + schema -> SQL).
 - **Step 5:** Added app/models/schemas.py (Pydantic AmbiguityResult) and app/engine/ambiguity.py (detects vague questions before SQL generation).
+- **Step 6:** Added app/engine/clarifier.py (merges user's answer into the question) and app/engine/pipeline.py (answer_question: detect ambiguity -> clarify -> generate SQL).

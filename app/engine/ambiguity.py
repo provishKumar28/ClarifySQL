@@ -1,0 +1,47 @@
+import json
+import re
+
+from app.db.schema_reader import schema_to_text
+from app.engine.llm import ask_llm
+from app.models.schemas import AmbiguityResult
+
+SYSTEM_PROMPT = """You check whether a user's question about a database is
+clear enough to write ONE correct SQL query.
+
+A question is AMBIGUOUS only if reasonable readers would get DIFFERENT
+results, for example:
+- a metric with several possible definitions (revenue, sales, top, best)
+- a column name that exists in several tables (status, created_at)
+- a missing time range or date column choice when it changes the answer
+Do NOT flag questions that are clear, even if they are simple.
+
+Reply with ONLY a JSON object, no markdown:
+{{"ambiguous": true/false,
+  "reason": "short reason",
+  "question": "one short clarifying question for the user",
+  "options": ["option 1", "option 2", "option 3"]}}
+If not ambiguous, use "" and [] for the other fields.
+
+SCHEMA:
+{schema}
+"""
+
+
+def _extract_json(raw: str) -> dict:
+    match = re.search(r"\{.*\}", raw, re.DOTALL)
+    if not match:
+        raise ValueError(f"No JSON in model reply: {raw[:200]}")
+    return json.loads(match.group(0))
+
+
+def detect_ambiguity(question: str) -> AmbiguityResult:
+    system = SYSTEM_PROMPT.format(schema=schema_to_text())
+    raw = ask_llm(system, question)
+    return AmbiguityResult(**_extract_json(raw))
+
+
+if __name__ == "__main__":
+    import sys
+
+    q = " ".join(sys.argv[1:]) or "What is our revenue?"
+    print(detect_ambiguity(q).model_dump_json(indent=2))

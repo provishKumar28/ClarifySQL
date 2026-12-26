@@ -13,7 +13,17 @@ results, for example:
 - a metric with several possible definitions (revenue, sales, top, best)
 - a column name that exists in several tables (status, created_at)
 - a missing time range or date column choice when it changes the answer
-Do NOT flag questions that are clear, even if they are simple.
+- a money total over a table that has a status column (like payments.status
+  or orders.status), where including or excluding some statuses changes the
+  total. Ask which statuses should count (e.g. only paid, or all).
+
+Do NOT flag questions that are clear, even if they are simple, and do NOT
+flag questions that already state the table, metric and filters they want.
+
+When you flag a question, make EACH option a COMPLETE definition: the source
+table, the column, and which statuses count.
+Example option: "Sum of payments.amount where status = 'paid'".
+Give 2 to 4 options.
 
 Reply with ONLY a JSON object, no markdown:
 {{"ambiguous": true/false,

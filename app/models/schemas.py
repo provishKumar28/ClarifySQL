@@ -10,8 +10,11 @@ class AmbiguityResult(BaseModel):
 
 
 class EngineResponse(BaseModel):
-    status: str  # "needs_clarification", "ready" or "unanswerable"
-    question: str = ""  # follow-up question (or the reason, if unanswerable)
+    status: str  # "needs_clarification", "ready", "unanswerable" or "error"
+    question: str = ""
     options: list[str] = Field(default_factory=list)
-    clarified_question: str = ""  # final merged question
+    clarified_question: str = ""
     sql: str = ""
+    columns: list[str] = Field(default_factory=list)
+    rows: list[list] = Field(default_factory=list)
+    error: str = ""

@@ -1,7 +1,25 @@
+from app.db.executor import run_query
 from app.engine.ambiguity import detect_ambiguity
 from app.engine.clarifier import merge_clarification
 from app.engine.generator import generate_sql
+from app.engine.validator import SQLValidationError, validate_sql
 from app.models.schemas import EngineResponse
+
+
+def _build_result(clarified_question: str) -> EngineResponse:
+    sql = generate_sql(clarified_question)
+    try:
+        validate_sql(sql)
+    except SQLValidationError as e:
+        return EngineResponse(status="error", clarified_question=clarified_question,
+                              sql=sql, error=f"Blocked by validator: {e}")
+    try:
+        columns, rows = run_query(sql)
+    except Exception as e:
+        return EngineResponse(status="error", clarified_question=clarified_question,
+                              sql=sql, error=f"Database error: {e}")
+    return EngineResponse(status="ready", clarified_question=clarified_question,
+                          sql=sql, columns=columns, rows=rows)
 
 
 def answer_question(
@@ -9,29 +27,16 @@ def answer_question(
     clarifying_question: str = "",
     answer: str = "",
 ) -> EngineResponse:
-    """Step 1: call with just the question.
-    Step 2 (only if clarification was needed): call again with the
-    clarifying_question that was shown and the user's answer."""
     if answer:
-        final_q = merge_clarification(question, clarifying_question, answer)
-        return EngineResponse(
-            status="ready", clarified_question=final_q, sql=generate_sql(final_q)
-        )
+        return _build_result(merge_clarification(question, clarifying_question, answer))
 
     result = detect_ambiguity(question)
-
     if not result.answerable:
         return EngineResponse(status="unanswerable", question=result.reason)
-
     if result.ambiguous:
-        return EngineResponse(
-            status="needs_clarification",
-            question=result.question,
-            options=result.options,
-        )
-    return EngineResponse(
-        status="ready", clarified_question=question, sql=generate_sql(question)
-    )
+        return EngineResponse(status="needs_clarification",
+                              question=result.question, options=result.options)
+    return _build_result(question)
 
 
 if __name__ == "__main__":
@@ -52,3 +57,10 @@ if __name__ == "__main__":
 
     print(f"\nFinal question: {resp.clarified_question}")
     print(f"SQL:\n{resp.sql}")
+    if resp.status == "error":
+        print(f"\nERROR: {resp.error}")
+    else:
+        print(f"\n{' | '.join(resp.columns)}")
+        for r in resp.rows[:10]:
+            print(" | ".join(str(v) for v in r))
+        print(f"({len(resp.rows)} rows)")

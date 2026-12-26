@@ -13,3 +13,4 @@ questions, and validates queries before running them.
 - **Step 6:** Added app/engine/clarifier.py (merges user's answer into the question) and app/engine/pipeline.py (answer_question: detect ambiguity -> clarify -> generate SQL).
 - **Step 6b:** Improved ambiguity prompt so options are complete definitions including status filters.
 - **Step 6c:** Added 'answerable' check so the system refuses questions the schema cannot answer instead of inventing options.
+- **Step 7:** Added validator (sqlglot: SELECT-only, single statement, real tables/columns), executor (5s timeout, 100-row cap) and tests; pipeline now returns real rows.

@@ -19,6 +19,10 @@ def answer_question(
         )
 
     result = detect_ambiguity(question)
+
+    if not result.answerable:
+        return EngineResponse(status="unanswerable", question=result.reason)
+
     if result.ambiguous:
         return EngineResponse(
             status="needs_clarification",
@@ -33,6 +37,11 @@ def answer_question(
 if __name__ == "__main__":
     q = input("Question: ").strip()
     resp = answer_question(q)
+
+    if resp.status == "unanswerable":
+        print(f"\nCannot answer from this database: {resp.question}")
+        raise SystemExit
+
     if resp.status == "needs_clarification":
         print(f"\n{resp.question}")
         for i, opt in enumerate(resp.options, 1):
@@ -40,5 +49,6 @@ if __name__ == "__main__":
         pick = input("Choose a number or type your own answer: ").strip()
         ans = resp.options[int(pick) - 1] if pick.isdigit() else pick
         resp = answer_question(q, resp.question, ans)
+
     print(f"\nFinal question: {resp.clarified_question}")
     print(f"SQL:\n{resp.sql}")

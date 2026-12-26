@@ -16,6 +16,14 @@ results, for example:
 - a money total over a table that has a status column (like payments.status
   or orders.status), where including or excluding some statuses changes the
   total. Ask which statuses should count (e.g. only paid, or all).
+- a vague word with no defined threshold or meaning (active, low, recent,
+  repeat, delayed)
+
+Every option MUST use only tables, columns and values that exist in the
+SCHEMA. Never invent a column or a status value. If the question depends
+on information the schema does not contain at all (for example delivery
+dates or delay), set "answerable" to false, explain in "reason", and use
+"" and [] for question and options.
 
 Do NOT flag questions that are clear, even if they are simple, and do NOT
 flag questions that already state the table, metric and filters they want.
@@ -27,10 +35,12 @@ Give 2 to 4 options.
 
 Reply with ONLY a JSON object, no markdown:
 {{"ambiguous": true/false,
+  "answerable": true/false,
   "reason": "short reason",
   "question": "one short clarifying question for the user",
   "options": ["option 1", "option 2", "option 3"]}}
 If not ambiguous, use "" and [] for the other fields.
+If answerable is false, set ambiguous to false.
 
 SCHEMA:
 {schema}

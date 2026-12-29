@@ -15,3 +15,4 @@ questions, and validates queries before running them.
 - **Step 6c:** Added 'answerable' check so the system refuses questions the schema cannot answer instead of inventing options.
 - **Step 7:** Added validator (sqlglot: SELECT-only, single statement, real tables/columns), executor (5s timeout, 100-row cap) and tests; pipeline now returns real rows.
 - **Step 8:** Added FastAPI backend (app/api/main.py): GET /health, GET /schema, POST /ask, POST /clarify with Pydantic request validation. Run: uvicorn app.api.main:app --reload
+- **Step 9:** Added Streamlit UI (ui/app.py) that talks to the FastAPI backend: question box, clarification buttons, SQL and results table. Run: streamlit run ui/app.py

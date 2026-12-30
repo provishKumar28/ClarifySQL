@@ -1,10 +1,5 @@
 # ClarifySQL
 
-A Text-to-SQL system that detects ambiguity in questions, asks clarifying
-questions, and validates queries before running them.
-
-# ClarifySQL
-
 **Text-to-SQL that asks before it guesses.**
 
 ClarifySQL turns English questions into MySQL queries. When a question is vague, it asks a clarifying question first instead of silently picking one interpretation.
@@ -47,6 +42,40 @@ Results
 
 Three outcomes for every question: **ready**, **needs clarification**, or **unanswerable**.
 
+## Evaluation
+
+### How it works
+
+`tests/eval_ambiguity.py` runs the ambiguity detector on 24 hand-labeled questions. Each question has an expected label, and the score is how many labels the detector gets right.
+
+| Category | What it means | Example |
+|---|---|---|
+| Clear | Should go straight to SQL | "How many customers are there?" |
+| Ambiguous | Should ask the user first | "What is our revenue?" |
+| Unanswerable | The schema does not contain the data | "How many orders were delayed?" |
+
+### Results
+
+| Category | Correct |
+|---|---|
+| Clear | 10/10 |
+| Ambiguous | 10/10 |
+| Unanswerable | 4/4 |
+| **Overall** | **24/24** |
+
+### From 23/24 to 24/24
+
+The first run scored 23/24. One failure was "How many active customers do we have?", which the model sometimes labeled *unanswerable* (no `is_active` column) when it is really *ambiguous* ("active" can be defined from orders). Two changes fixed it:
+
+1. A prompt rule: a vague word is not unanswerable if it can be defined from existing columns; use `answerable=false` only when the data exists in no table.
+2. A retry on Groq rate-limit errors in the eval script, so rate limits are not counted as model mistakes.
+
+### Caveats
+
+The set is small and hand-written, the prompt was tuned using some of these same cases, and LLM output is non-deterministic, so results can vary slightly between runs. A held-out set of new questions would be a better test of generalization.
+
+Run it yourself: `python -m tests.eval_ambiguity` (about 24 LLM calls).
+
 ## Safety (defense in depth)
 
 1. **Validator**: parses SQL with sqlglot; blocks INSERT/UPDATE/DELETE/DROP, `INTO OUTFILE`, multiple statements, and unknown tables or columns.
@@ -68,8 +97,9 @@ app/
   engine/   llm, ambiguity, clarifier, generator, validator, pipeline
   models/   Pydantic response models
 database/   schema.sql, seed.py (Faker)
+docs/       README screenshots
 ui/         Streamlit app
-tests/      validator tests
+tests/      validator tests (pytest) and eval_ambiguity.py (LLM evaluation)
 ```
 
 ## Setup
@@ -88,11 +118,14 @@ pip install -r requirements.txt
    CREATE USER 'clarify_ro'@'localhost' IDENTIFIED BY 'your_password';
    GRANT SELECT ON ecommerce.* TO 'clarify_ro'@'localhost';
    ```
-3. Copy `.env.example` to `.env` and fill in `DB_PASSWORD`, `GROQ_API_KEY`, and `SEED_DB_PASSWORD` (MySQL root, used only by the seed script).
+3. Copy `.env.example` to `.env` and fill in `DB_PASSWORD`, `GROQ_API_KEY`, and `SEED_DB_USER` / `SEED_DB_PASSWORD` (MySQL root, used only by the seed script).
 4. Seed fake data: `python database/seed.py`
 5. Run the API: `uvicorn app.api.main:app --reload` (docs at http://127.0.0.1:8000/docs)
 6. Run the UI (new terminal): `streamlit run ui/app.py`
 7. Run tests: `pytest -q`
+8. Run the evaluation: `python -m tests.eval_ambiguity`
+
+Run all `python -m` and `uvicorn` commands from the project root.
 
 ## API
 
@@ -112,6 +145,14 @@ The engine is stateless: the client sends the original question and the clarifyi
 - Validator column checks are simple and may misjudge very complex subqueries.
 - `/schema` is unauthenticated; add auth before any deployment.
 - Single database (MySQL); the connection layer is isolated to ease adding PostgreSQL.
+- Evaluation set is small and hand-labeled.
+
+## Future work
+
+- Multi-round clarification (re-check the merged question).
+- Model name configurable through `.env`.
+- Larger, held-out evaluation set.
+- Authentication and deployment.
 
 ## Changelog
 
@@ -128,3 +169,4 @@ The engine is stateless: the client sends the original question and the clarifyi
 - **Step 8:** Added FastAPI backend (app/api/main.py): GET /health, GET /schema, POST /ask, POST /clarify with Pydantic request validation. Run: uvicorn app.api.main:app --reload
 - **Step 9:** Added Streamlit UI (ui/app.py) that talks to the FastAPI backend: question box, clarification buttons, SQL and results table. Run: streamlit run ui/app.py
 - **Step 10:** Rewrote README (problem, demo, architecture, safety, setup, limitations).
+- **Step 11:** Added tests/eval_ambiguity.py (24 labeled questions) with rate-limit retry; prompt clarified that vague words definable from existing columns are ambiguous, not unanswerable. Result: 24/24.

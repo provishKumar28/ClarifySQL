@@ -25,6 +25,11 @@ on information the schema does not contain at all (for example delivery
 dates or delay), set "answerable" to false, explain in "reason", and use
 "" and [] for question and options.
 
+A vague word is NOT unanswerable if it can be defined using existing
+columns (for example "active" can be defined from orders, "low" from
+stock). Use answerable=false only when the needed data does not exist
+in any table.
+
 Do NOT flag questions that are clear, even if they are simple, and do NOT
 flag questions that already state the table, metric and filters they want.
 
